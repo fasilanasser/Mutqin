@@ -58,7 +58,7 @@ class ReciterProfileScreen extends StatelessWidget {
                       mainAxisAlignment: MainAxisAlignment.end,
                       children: [
                         Text(
-                          reciter.nameArabic,
+                          reciter.arabicName,
                           style: const TextStyle(
                             fontSize: 26,
                             color: Colors.white,
