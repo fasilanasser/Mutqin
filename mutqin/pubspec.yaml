@@ -1,0 +1,56 @@
+name: mutqin
+description: "Mutqin — your personal Qur'an companion. Recite • Revise • Reflect."
+publish_to: "none"
+version: 1.0.0+1
+
+environment:
+  sdk: ">=3.4.0 <4.0.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  cupertino_icons: ^1.0.6
+
+  # State management
+  provider: ^6.1.2
+
+  # Local persistence (guest-first, no login required)
+  shared_preferences: ^2.2.3
+
+  # Networking (Quran Foundation / QAF.AI / QUL)
+  http: ^1.2.1
+
+  # Audio playback (Qur'an Play + Revision + Teacher Mode)
+  just_audio: ^0.9.39
+
+  # Optional accounts / sync (guest usage works without it)
+  supabase_flutter: ^2.5.6
+
+  intl: ^0.19.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^4.0.0
+
+flutter:
+  uses-material-design: true
+
+  # ---------------------------------------------------------------------------
+  # ASSETS
+  # ---------------------------------------------------------------------------
+  # Drop the authentic 15-line Madinah Mushaf page images (QUL) here:
+  #   assets/mushaf/001.png ... 604.png
+  # and the Uthmanic Hafs font from https://qul.tarteel.ai/resources/font
+  #
+  # assets:
+  #   - assets/mushaf/
+  #
+  # fonts:
+  #   - family: UthmanicHafs
+  #     fonts:
+  #       - asset: assets/fonts/UthmanicHafs.ttf
+  #
+  # Until those files are added the app renders the built-in vector/text
+  # Mushaf renderer (see lib/features/mushaf/widgets/mushaf_page_renderer.dart),
+  # which is fully functional and supports per-ayah hiding for Revision Mode.
