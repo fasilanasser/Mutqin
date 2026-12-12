@@ -30,6 +30,8 @@ class MockQuran {
     Surah(number: 112, nameArabic: 'الإخلاص', nameEnglish: 'Al-Ikhlas', meaning: 'Sincerity', ayahCount: 4, revelationPlace: 'makkah', startPage: 604),
     Surah(number: 113, nameArabic: 'الفلق', nameEnglish: 'Al-Falaq', meaning: 'The Daybreak', ayahCount: 5, revelationPlace: 'makkah', startPage: 604),
     Surah(number: 114, nameArabic: 'الناس', nameEnglish: 'An-Nas', meaning: 'Mankind', ayahCount: 6, revelationPlace: 'makkah', startPage: 604),
+
+
   ];
 
   static Surah surahByNumber(int n) =>

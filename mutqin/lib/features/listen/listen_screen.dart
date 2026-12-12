@@ -160,10 +160,12 @@ class _ListenScreenState extends State<ListenScreen> {
                 child: MushafPageRenderer(
                   page: page,
                   focusAyah: _hidden ? a?.numberInSurah : null,
+                  focusSurah: _hidden ? _surah.number : null,
                   revealed: !_hidden,
                   highlightAyah: a?.numberInSurah,
                   zoom: 0.9,
                 ),
+
               ),
             ),
             Container(

@@ -110,6 +110,7 @@ class _RevisionSessionScreenState extends State<RevisionSessionScreen> {
                           key: ValueKey('${q.ayah.key}-${_controller.revealed}'),
                           page: q.page,
                           focusAyah: q.ayah.numberInSurah,
+                          focusSurah: q.ayah.surahNumber,
                           revealed: _controller.revealed,
                           highlightAyah: _controller.revealed ? q.ayah.numberInSurah : null,
                           zoom: 0.92,

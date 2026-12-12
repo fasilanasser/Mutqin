@@ -159,13 +159,15 @@ class _TeacherScreenState extends State<TeacherScreen> {
                 child: Column(
                   children: [
                     Expanded(
-                      child: MushafPageRenderer(
-                        page: page,
-                        focusAyah: _step == TeacherStep.repeatHidden ? _ayahs.first.numberInSurah : null,
-                        revealed: _step != TeacherStep.repeatHidden,
-                        highlightAyah: _ayahs.isEmpty ? null : _ayahs.first.numberInSurah,
-                        zoom: 0.88,
-                      ),
+                        child: MushafPageRenderer(
+                          page: page,
+                          focusAyah: _step == TeacherStep.repeatHidden ? _ayahs.first.numberInSurah : null,
+                          focusSurah: _step == TeacherStep.repeatHidden ? _surah.number : null,
+                          revealed: _step != TeacherStep.repeatHidden,
+                          highlightAyah: _ayahs.isEmpty ? null : _ayahs.first.numberInSurah,
+                          zoom: 0.88,
+                        ),
+
                     ),
                     const SizedBox(height: S.sm),
                     _Instruction(step: _step, repetition: _repetition, target: _target),
