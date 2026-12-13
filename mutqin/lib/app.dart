@@ -5,6 +5,8 @@ import 'core/theme/app_theme.dart';
 import 'features/onboarding/onboarding_flow.dart';
 import 'features/shell/main_shell.dart';
 import 'state/app_state.dart';
+import 'core/widgets/phone_frame.dart';
+
 
 class MutqinApp extends StatelessWidget {
   const MutqinApp({super.key});
@@ -19,7 +21,9 @@ class MutqinApp extends StatelessWidget {
       theme: AppTheme.light(),
       darkTheme: AppTheme.dark(),
       themeMode: appState.themeMode,
-      home: const _RootGate(),
+       builder: (context, child) =>
+            PhoneFrame(child: child ?? const SizedBox.shrink()),
+       home: const _RootGate(),
     );
   }
 }

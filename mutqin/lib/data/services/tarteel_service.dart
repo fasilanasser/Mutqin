@@ -6,7 +6,10 @@ class TarteelService {
   TarteelService._();
   static final TarteelService instance = TarteelService._();
 
-  static const String _key = String.fromEnvironment('QURANLAB_KEY');
+  static const String _key = kIsWeb
+      ? String.fromEnvironment('QURANLAB_KEY_WEB')
+      : String.fromEnvironment('QURANLAB_KEY_ANDROID');
+
   static const String _appId = 'com.example.mutqin';
 
   QuranScorer? _scorer;
@@ -44,7 +47,15 @@ class TarteelService {
     _model = model;
 
     final repo = await QuranRepository.loadBundled();
-    final scorer = QuranScorer(repository: repo, isTajweed: true);
+    final scorer = QuranScorer(
+      repository: repo,
+      isTajweed: false,
+      config: const TrackerConfig(
+        recitationSpeed: RecitationSpeed.fast,
+        enableAutoReanchor: true,
+        reanchorStallThreshold: 60,
+      ),
+    );
     await scorer.initialize();
     _scorer = scorer;
 
@@ -54,7 +65,6 @@ class TarteelService {
   /// Opens a take and starts scoring against [surah]:[ayah].
   Future<void> start(int surah, int ayah) async {
     await init();
-    await stop();
 
     final model = _model;
     final scorer = _scorer;
@@ -78,7 +88,6 @@ class TarteelService {
         options: const TajweedSessionOptions(
           heads: TajweedTakeDecoder.activeHeads,
           topK: TajweedTakeDecoder.defaultTopK,
-          endOnSilenceMs: 1500,
         ),
       );
     } catch (e) {
@@ -93,7 +102,7 @@ class TarteelService {
     debugPrint('Tarteel listening');
   }
 
-  /// Closes the take immediately so the model is free for the next one.
+  /// Closes the take. Uses finish(), not cancel() — cancel() crashes the app.
   Future<void> stop() async {
     final session = _session;
     _session = null;
@@ -101,10 +110,10 @@ class TarteelService {
     listening.value = false;
     if (session == null) return;
     try {
-      await session.cancel();
-      debugPrint('Tarteel stopped');
+      await session.finish();
+      debugPrint('Tarteel finished');
     } catch (e) {
-      debugPrint('Tarteel cancel: $e');
+      debugPrint('Tarteel finish: $e');
     }
   }
 }

@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:quran_tarteel/quran_tarteel.dart';
+import 'package:qvp_flutter/qvp_flutter.dart';
 
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/palette.dart';
@@ -9,17 +11,15 @@ import '../../core/widgets/buttons.dart';
 import '../../core/widgets/waveform.dart';
 import '../../data/mock/mock_quran.dart';
 import '../../data/models/models.dart';
+import '../../data/services/mushaf_qvp.dart';
 import '../../data/services/qaf_api.dart';
 import '../../data/services/tarteel_service.dart';
 import '../../state/app_state.dart';
 import '../../state/player_controller.dart';
 import '../mushaf/widgets/mushaf_page_renderer.dart';
 import 'compare_sheet.dart';
-import 'package:quran_tarteel/scoring.dart';
-import 'package:quran_tarteel/quran_tarteel.dart';
 
-
-/// Listen & Recite — Mushaf-first, audio playback + recording + comparison.
+/// Listen & Recite — Mushaf-first, audio playback, recording and live tracking.
 class ListenScreen extends StatefulWidget {
   const ListenScreen({super.key, this.surahNumber = 112});
 
@@ -40,7 +40,11 @@ class _ListenScreenState extends State<ListenScreen> {
   Reciter _reciter = MockQuran.reciters.first;
 
   final _tarteel = TarteelService.instance;
-   StreamSubscription<WordMatchedEvent>? _verdictSub;
+  StreamSubscription<WordMatchedEvent>? _verdictSub;
+  QvpPage? _qvpPage;
+
+  /// Page-level word indices still masked.
+  final Set<int> _hide = {};
 
   String _lastVerdict = '';
 
@@ -50,18 +54,11 @@ class _ListenScreenState extends State<ListenScreen> {
     _surah = MockQuran.surahByNumber(widget.surahNumber);
     _ayahs = MockQuran.ayahsForSurah(widget.surahNumber);
 
-    // Warm the SDK (downloads the model on first run).
     _tarteel.init().then((_) {
       if (!mounted) return;
       final scorer = _tarteel.scorer;
       if (scorer == null) return;
-      _verdictSub = scorer.onWordEvaluated.listen((e) {
-        if (!mounted) return;
-        setState(() {
-          _lastVerdict = '${e.surah}:${e.ayah} word ${e.wordInAyah} → ${e.verdict}';
-        });
-        debugPrint('TARTEEL $_lastVerdict');
-      });
+      _verdictSub = scorer.onWordEvaluated.listen(_onVerdict);
     });
   }
 
@@ -70,10 +67,107 @@ class _ListenScreenState extends State<ListenScreen> {
     _timer?.cancel();
     _verdictSub?.cancel();
     _tarteel.stop();
+    final page = _qvpPage;
+    if (page != null) {
+      try {
+        page.unmask();
+        page.clearStyles();
+      } catch (_) {}
+    }
     super.dispose();
   }
 
   Ayah? get _current => _ayahIndex < _ayahs.length ? _ayahs[_ayahIndex] : null;
+
+  // ---------------------------------------------------------------------------
+  // Masking
+  // ---------------------------------------------------------------------------
+
+  /// Masks every word still in [_hide]. O(1) per word.
+  void _applyMask(QvpPage page) {
+    page.unmask();
+    if (_hide.isNotEmpty) page.mask(_hide.toList(), 'hide');
+  }
+
+  // ---------------------------------------------------------------------------
+  // Live tracking
+  // ---------------------------------------------------------------------------
+
+  Future<void> _onVerdict(WordMatchedEvent e) async {
+    if (!mounted) return;
+    final qvpPage = _qvpPage;
+    if (qvpPage == null) return;
+
+    // Advance the scorer when this ayah is finished.
+    if (e.verdict == WordEvaluationVerdict.correct) {
+      final info = qvpPage.ayahWordCount(e.surah, e.ayah);
+      if (info.isComplete) {
+        final next = e.ayah + 1;
+        final total = MockQuran.surahByNumber(e.surah).ayahCount;
+        if (next <= total) {
+          _tarteel.scorer?.setTargetAyah(e.surah, next);
+        }
+      }
+    }
+
+    final color = switch (e.verdict) {
+      WordEvaluationVerdict.correct => '#2E7D32',
+      WordEvaluationVerdict.tajweedWarning => '#F9A825',
+      WordEvaluationVerdict.skipped => '#C62828',
+      _ => null,
+    };
+
+    if (color != null) {
+      final pageWord = qvpPage.findWord(e.surah, e.ayah, e.wordInAyah);
+
+      if (_hidden) {
+        // Hidden mode — unmask + green only when correct.
+        if (e.verdict == WordEvaluationVerdict.correct) {
+          _hide.remove(pageWord);
+          qvpPage.style(Sel.word(pageWord), color, layer: QvpLayer.top);
+          _applyMask(qvpPage);
+        }
+      } else {
+        // Visible mode — recolour the ayah's ink.
+        qvpPage.styleTarget('${e.surah}:${e.ayah}', color);
+      }
+    }
+
+    _lastVerdict = '${e.surah}:${e.ayah} word ${e.wordInAyah} → ${e.verdict}';
+  }
+
+  Future<void> _toggleTarteel() async {
+    final a = _current;
+    if (a == null) return;
+
+    final qvpPage = await MushafQvp.instance.page(_surah.startPage);
+    _qvpPage = qvpPage;
+
+    if (_tarteel.listening.value) {
+      await _tarteel.stop();
+      qvpPage.unmask();
+      qvpPage.clearStyles();
+      _hide.clear();
+      if (mounted) setState(() {});
+      return;
+    }
+
+    qvpPage.clearStyles();
+    _hide.clear();
+    if (_hidden) {
+      for (final w in qvpPage.words) {
+        _hide.add(w.index);
+      }
+      _applyMask(qvpPage);
+    }
+
+    await _tarteel.start(a.surahNumber, a.numberInSurah);
+    if (mounted) setState(() {});
+  }
+
+  // ---------------------------------------------------------------------------
+  // Playback / recording
+  // ---------------------------------------------------------------------------
 
   void _play() {
     final a = _current;
@@ -86,18 +180,6 @@ class _ListenScreenState extends State<ListenScreen> {
             surahName: _surah.nameEnglish,
           ),
         );
-  }
-
-  Future<void> _toggleTarteel() async {
-    if (_tarteel.listening.value) {
-      await _tarteel.stop();
-      if (mounted) setState(() {});
-      return;
-    }
-    final a = _current;
-    if (a == null) return;
-    await _tarteel.start(a.surahNumber, a.numberInSurah);
-    if (mounted) setState(() {});
   }
 
   void _toggleRecord() {
@@ -147,6 +229,10 @@ class _ListenScreenState extends State<ListenScreen> {
     );
     Navigator.of(context).maybePop();
   }
+
+  // ---------------------------------------------------------------------------
+  // UI
+  // ---------------------------------------------------------------------------
 
   @override
   Widget build(BuildContext context) {
@@ -198,7 +284,9 @@ class _ListenScreenState extends State<ListenScreen> {
                         ? Icons.visibility_off_rounded
                         : Icons.visibility_rounded,
                     size: 38,
-                    onPressed: () => setState(() => _hidden = !_hidden),
+                    onPressed: tracking
+                        ? null
+                        : () => setState(() => _hidden = !_hidden),
                   ),
                 ],
               ),
@@ -208,9 +296,9 @@ class _ListenScreenState extends State<ListenScreen> {
                 padding: const EdgeInsets.symmetric(horizontal: S.md),
                 child: MushafPageRenderer(
                   page: page,
-                  focusAyah: _hidden ? a?.numberInSurah : null,
-                  focusSurah: _hidden ? _surah.number : null,
-                  revealed: !_hidden,
+                  focusAyah: (_hidden && !tracking) ? a?.numberInSurah : null,
+                  focusSurah: (_hidden && !tracking) ? _surah.number : null,
+                  revealed: !(_hidden && !tracking),
                   highlightAyah: a?.numberInSurah,
                   zoom: 0.9,
                 ),
@@ -313,11 +401,7 @@ class _ListenScreenState extends State<ListenScreen> {
 }
 
 class _RoundAction extends StatelessWidget {
-  const _RoundAction({
-    required this.icon,
-    required this.label,
-    required this.onTap,
-  });
+  const _RoundAction({required this.icon, required this.label, required this.onTap});
 
   final IconData icon;
   final String label;
@@ -347,11 +431,7 @@ class _RoundAction extends StatelessWidget {
             const SizedBox(height: 5),
             Text(
               label,
-              style: TextStyle(
-                fontSize: 10,
-                fontWeight: FontWeight.w600,
-                color: p.muted,
-              ),
+              style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: p.muted),
             ),
           ],
         ),

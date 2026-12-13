@@ -49,6 +49,8 @@ flutter:
     - assets/data/
     - assets/mushaf/
     - assets/qvp/
+    - assets/assets/js/
+    - assets/assets/wasm/
 
 
 
