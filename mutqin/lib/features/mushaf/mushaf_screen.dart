@@ -72,6 +72,7 @@ class _MushafScreenState extends State<MushafScreen> {
             Expanded(
               child: PageView.builder(
                 controller: _pageController,
+                reverse: true,
                 itemCount: AppConfig.totalPages,
                 onPageChanged: (i) {
                   final page = i + 1;

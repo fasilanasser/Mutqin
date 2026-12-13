@@ -11,7 +11,7 @@ import '../mushaf/widgets/mushaf_page_renderer.dart';
 import 'revision_controller.dart';
 import 'revision_summary_screen.dart';
 
-/// The Revision session itself: audio → recite from memory → reveal → assess.
+/// The Revision session: audio → recite from memory → reveal → assess.
 class RevisionSessionScreen extends StatefulWidget {
   const RevisionSessionScreen({super.key, required this.config});
 
@@ -23,12 +23,14 @@ class RevisionSessionScreen extends StatefulWidget {
 
 class _RevisionSessionScreenState extends State<RevisionSessionScreen> {
   late final RevisionController _controller;
+  int _lastPlayedIndex = -1;
 
   @override
   void initState() {
     super.initState();
     _controller = RevisionController(config: widget.config)..start();
     _controller.addListener(_onChange);
+    _lastPlayedIndex = _controller.index;
     WidgetsBinding.instance.addPostFrameCallback((_) => _playCurrent());
   }
 
@@ -42,13 +44,22 @@ class _RevisionSessionScreenState extends State<RevisionSessionScreen> {
   void _onChange() {
     if (!mounted) return;
     setState(() {});
-    if (_controller.isFinished) _finish();
+    if (_controller.isFinished) {
+      _finish();
+      return;
+    }
+    // Play only when the question actually changes — prevents a notify loop.
+    if (_controller.index != _lastPlayedIndex) {
+      _lastPlayedIndex = _controller.index;
+      _playCurrent();
+    }
   }
 
   Future<void> _playCurrent() async {
     final q = _controller.current;
     if (q == null) return;
     final player = context.read<PlayerController>();
+    await player.stop();
     final track = PlayerController.ayahTrack(
       reciter: widget.config.reciter,
       surah: q.ayah.surahNumber,
@@ -112,13 +123,18 @@ class _RevisionSessionScreenState extends State<RevisionSessionScreen> {
                           focusAyah: q.ayah.numberInSurah,
                           focusSurah: q.ayah.surahNumber,
                           revealed: _controller.revealed,
-                          highlightAyah: _controller.revealed ? q.ayah.numberInSurah : null,
+                          highlightAyah:
+                              _controller.revealed ? q.ayah.numberInSurah : null,
                           zoom: 0.92,
                         ),
                       ),
                     ),
                     const SizedBox(height: S.sm),
-                    _Prompt(revealed: _controller.revealed, surahName: q.surahName, ayah: q.ayah.numberInSurah),
+                    _Prompt(
+                      revealed: _controller.revealed,
+                      surahName: q.surahName,
+                      ayah: q.ayah.numberInSurah,
+                    ),
                   ],
                 ),
               ),
@@ -167,7 +183,11 @@ class _Header extends StatelessWidget {
                 children: [
                   Text(
                     'Question ${index + 1} of $total',
-                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: p.text),
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: p.text,
+                    ),
                   ),
                   Text(rangeLabel, style: TextStyle(fontSize: 11, color: p.muted)),
                 ],
@@ -193,7 +213,11 @@ class _Header extends StatelessWidget {
 }
 
 class _Prompt extends StatelessWidget {
-  const _Prompt({required this.revealed, required this.surahName, required this.ayah});
+  const _Prompt({
+    required this.revealed,
+    required this.surahName,
+    required this.ayah,
+  });
 
   final bool revealed;
   final String surahName;
@@ -222,7 +246,11 @@ class _Prompt extends StatelessWidget {
               revealed
                   ? '$surahName • Ayah $ayah revealed'
                   : 'Page hidden — continue reciting from memory',
-              style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w500, color: p.text),
+              style: TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w500,
+                color: p.text,
+              ),
             ),
           ),
         ],
@@ -315,7 +343,11 @@ class _Controls extends StatelessWidget {
             icon: Icon(Icons.replay_rounded, size: 17, color: p.primary),
             label: Text(
               'Replay ayah',
-              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: p.primary),
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: p.primary,
+              ),
             ),
           ),
         ],
@@ -359,7 +391,11 @@ class _FeedbackButton extends StatelessWidget {
               const SizedBox(width: 6),
               Text(
                 label,
-                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: color),
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w600,
+                  color: color,
+                ),
               ),
             ],
           ),

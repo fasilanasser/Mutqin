@@ -327,30 +327,22 @@ class _ListenScreenState extends State<ListenScreen> {
                     seed: _ayahIndex + 3,
                   ),
                   const SizedBox(height: S.md),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                    children: [
-                      _RoundAction(
-                        icon: Icons.replay_rounded,
-                        label: 'Replay',
-                        onTap: _play,
-                      ),
-                      GestureDetector(
-                        onTap: _toggleRecord,
-                        child: RecordingPulse(size: 74, active: _recording),
-                      ),
-                      _RoundAction(
-                        icon: tracking ? Icons.stop_circle : Icons.mic_none_rounded,
-                        label: tracking ? 'Stop' : 'Track',
-                        onTap: _toggleTarteel,
-                      ),
-                      _RoundAction(
-                        icon: Icons.compare_arrows_rounded,
-                        label: 'Compare',
-                        onTap: _compare,
-                      ),
-                    ],
-                  ),
+                                 Row(
+                                   mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                                   children: [
+                                     _RoundAction(
+                                       icon: Icons.headphones_rounded,
+                                       label: 'Listen',
+                                       onTap: _play,
+                                     ),
+                                     _RoundAction(
+                                       icon: tracking ? Icons.stop_circle : Icons.mic_none_rounded,
+                                       label: tracking ? 'Stop' : 'Track',
+                                       onTap: _toggleTarteel,
+                                     ),
+                                   ],
+                                 ),
+
                   const SizedBox(height: S.sm),
                   Text(
                     tracking

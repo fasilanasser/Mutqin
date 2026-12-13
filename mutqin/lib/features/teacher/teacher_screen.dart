@@ -55,15 +55,17 @@ class _TeacherScreenState extends State<TeacherScreen> {
 
   void _play() {
     if (_ayahs.isEmpty) return;
-    context.read<PlayerController>().playTrack(
-          PlayerController.ayahTrack(
-            reciter: _reciter,
-            surah: _surah.number,
-            ayah: _ayahs.first.numberInSurah,
-            surahName: _surah.nameEnglish,
-          ),
-        );
+    final tracks = _ayahs
+        .map((a) => PlayerController.ayahTrack(
+              reciter: _reciter,
+              surah: _surah.number,
+              ayah: a.numberInSurah,
+              surahName: _surah.nameEnglish,
+            ))
+        .toList();
+    context.read<PlayerController>().playQueue(tracks);
   }
+
 
   void _advance() {
     setState(() {
