@@ -18,9 +18,11 @@ class MushafPageRenderer extends StatelessWidget {
     this.highlightSurah,
     this.revealed = true,
     this.zoom = 1.0,
-    this.imageMode = false,
-    this.onAyahTap,
-  });
+        this.imageMode = false,
+        this.onAyahTap,
+        this.manageMask = true,
+      });
+
 
   final MushafPage page;
   final int? focusAyah;
@@ -31,6 +33,9 @@ class MushafPageRenderer extends StatelessWidget {
   final double zoom;
   final bool imageMode;
   final void Function(int surah, int ayah)? onAyahTap;
+
+  /// When false, the renderer leaves masking to the caller.
+  final bool manageMask;
 
   @override
   Widget build(BuildContext context) {
@@ -54,19 +59,22 @@ class MushafPageRenderer extends StatelessWidget {
 
 
 
-            qvpPage.unmask();
-            if (focusAyah != null && !revealed) {
-              final hide = <int>[];
-              for (final w in qvpPage.words) {
-                final isTarget = w.ayah == focusAyah &&
-                    (focusSurah == null || w.surah == focusSurah);
-                if (!isTarget) hide.add(w.index);
-              }
-                if (hide.isNotEmpty) {
-                  qvpPage.mask(hide, 'hide');
-                }
+                   // Revision: hide every ayah except the focused one.
+                   if (manageMask) {
+                     qvpPage.unmask();
+                     if (focusAyah != null && !revealed) {
+                       final hide = <int>[];
+                       for (final w in qvpPage.words) {
+                         final isTarget = w.ayah == focusAyah &&
+                             (focusSurah == null || w.surah == focusSurah);
+                         if (!isTarget) hide.add(w.index);
+                       }
+                       if (hide.isNotEmpty) {
+                         qvpPage.mask(hide, 'hide');
+                       }
+                     }
+                   }
 
-            }
 
 
 

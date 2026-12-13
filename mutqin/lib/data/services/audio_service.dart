@@ -1,17 +1,11 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:just_audio/just_audio.dart' as ja;
 
-import '../../core/config/app_config.dart';
 import '../models/models.dart';
 
 /// Playback abstraction so the UI never talks to an audio plugin directly.
-///
-/// • [SimulatedAudioEngine] — timer driven, works with zero network. Used for
-///   the demo and in tests.
-/// • [JustAudioEngine] — real streaming via `just_audio`. Enable with
-///   `--dart-define=MUTQIN_AUDIO=true`. For lock-screen / background controls
-///   add `audio_service` and wrap this engine in an `AudioHandler`.
 abstract class AudioEngine extends ChangeNotifier {
   Duration position = Duration.zero;
   Duration duration = Duration.zero;
@@ -38,86 +32,60 @@ abstract class AudioEngine extends ChangeNotifier {
   }
 }
 
-/// Deterministic, offline playback simulation.
-class SimulatedAudioEngine extends AudioEngine {
-  Timer? _timer;
-  AudioTrack? _track;
-
-  @override
-  Future<void> load(AudioTrack track) async {
-    await stop();
-    _track = track;
-    duration = track.duration;
-    position = Duration.zero;
-    completed = false;
-    notifyListeners();
-  }
-
-  @override
-  Future<void> play() async {
-    if (_track == null) return;
-    playing = true;
-    completed = false;
-    notifyListeners();
-    _timer?.cancel();
-    _timer = Timer.periodic(const Duration(milliseconds: 250), (_) {
-      position += const Duration(milliseconds: 250);
-      if (position >= duration) {
-        position = duration;
-        playing = false;
-        completed = true;
-        _timer?.cancel();
+/// Real streaming engine backed by just_audio.
+class JustAudioEngine extends AudioEngine {
+  JustAudioEngine() {
+    _player.positionStream.listen((p) {
+      position = p;
+      notifyListeners();
+    });
+    _player.durationStream.listen((d) {
+      if (d != null) {
+        duration = d;
+        notifyListeners();
       }
+    });
+    _player.playerStateStream.listen((s) {
+      playing = s.playing;
+      completed = s.processingState == ja.ProcessingState.completed;
       notifyListeners();
     });
   }
 
+  final ja.AudioPlayer _player = ja.AudioPlayer();
+
   @override
-  Future<void> pause() async {
-    playing = false;
-    _timer?.cancel();
+  Future<void> load(AudioTrack track) async {
+    final url = track.url;
+    if (url == null || url.isEmpty) return;
+    position = Duration.zero;
+    completed = false;
     notifyListeners();
+    await _player.setUrl(url);
   }
 
   @override
-  Future<void> seek(Duration p) async {
-    position = Duration(
-      milliseconds: p.inMilliseconds.clamp(0, duration.inMilliseconds),
-    );
-    notifyListeners();
-  }
+  Future<void> play() => _player.play();
+
+  @override
+  Future<void> pause() => _player.pause();
+
+  @override
+  Future<void> seek(Duration p) => _player.seek(p);
 
   @override
   Future<void> stop() async {
-    _timer?.cancel();
-    playing = false;
+    await _player.stop();
     position = Duration.zero;
+    playing = false;
     notifyListeners();
   }
 
   @override
   void dispose() {
-    _timer?.cancel();
+    _player.dispose();
     super.dispose();
   }
 }
 
-/// Real streaming engine. Kept isolated so swapping it in is a one-line change.
-///
-/// ```dart
-/// final player = AudioPlayer();
-/// await player.setUrl(track.url!);
-/// player.positionStream.listen((p) { position = p; notifyListeners(); });
-/// ```
-class JustAudioEngine extends SimulatedAudioEngine {
-  // Intentionally inherits the simulated behaviour until `just_audio` is wired
-  // to a real URL source. Replace the overrides below with AudioPlayer calls.
-  @override
-  Future<void> load(AudioTrack track) async {
-    if (track.url == null || !AppConfig.useRealAudio) return super.load(track);
-    return super.load(track);
-  }
-}
-
-AudioEngine createAudioEngine() =>
-    AppConfig.useRealAudio ? JustAudioEngine() : SimulatedAudioEngine();
+AudioEngine createAudioEngine() => JustAudioEngine();

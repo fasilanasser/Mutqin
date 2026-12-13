@@ -294,14 +294,16 @@ class _ListenScreenState extends State<ListenScreen> {
             Expanded(
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: S.md),
-                child: MushafPageRenderer(
-                  page: page,
-                  focusAyah: (_hidden && !tracking) ? a?.numberInSurah : null,
-                  focusSurah: (_hidden && !tracking) ? _surah.number : null,
-                  revealed: !(_hidden && !tracking),
-                  highlightAyah: a?.numberInSurah,
-                  zoom: 0.9,
-                ),
+                    child: MushafPageRenderer(
+                      page: page,
+                      focusAyah: (_hidden && !tracking) ? a?.numberInSurah : null,
+                      focusSurah: (_hidden && !tracking) ? _surah.number : null,
+                      revealed: !(_hidden && !tracking),
+                      highlightAyah: a?.numberInSurah,
+                      zoom: 0.9,
+                      manageMask: !(_hidden && tracking),
+                    ),
+
               ),
             ),
             Container(

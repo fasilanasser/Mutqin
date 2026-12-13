@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import '../data/mock/mock_quran.dart';
 import '../data/models/models.dart';
 import '../data/services/audio_service.dart';
+import '../data/services/quran_audio.dart';
 
 /// Queue + playback + favourites for Qur'an Play, Revision and Teacher Mode.
 class PlayerController extends ChangeNotifier {
@@ -26,9 +27,6 @@ class PlayerController extends ChangeNotifier {
 
   void _onEngine() => notifyListeners();
 
-  // ---------------------------------------------------------------------------
-  // Queue management
-  // ---------------------------------------------------------------------------
   Future<void> playTrack(AudioTrack track, {List<AudioTrack>? queueOverride}) async {
     if (queueOverride != null && queueOverride.isNotEmpty) {
       queue
@@ -67,7 +65,11 @@ class PlayerController extends ChangeNotifier {
 
   Future<void> togglePlay() async {
     if (!hasTrack) return;
-    engine.playing ? await engine.pause() : await engine.play();
+    if (engine.playing) {
+      await engine.pause();
+    } else {
+      await engine.play();
+    }
     notifyListeners();
   }
 
@@ -108,7 +110,11 @@ class PlayerController extends ChangeNotifier {
   }
 
   void toggleFavorite(AudioTrack track) {
-    favorites.contains(track.id) ? favorites.remove(track.id) : favorites.add(track.id);
+    if (favorites.contains(track.id)) {
+      favorites.remove(track.id);
+    } else {
+      favorites.add(track.id);
+    }
     notifyListeners();
   }
 
@@ -120,22 +126,27 @@ class PlayerController extends ChangeNotifier {
   }
 
   // ---------------------------------------------------------------------------
-  // Convenience builders
+  // Builders
   // ---------------------------------------------------------------------------
-  /// Builds a playable "surah by reciter" track list.
+
+  /// Full surahs for one reciter.
   static List<AudioTrack> tracksForReciter(Reciter reciter) {
     return MockQuran.surahs.map((s) {
       return AudioTrack(
         id: '${s.number}-${reciter.id}',
         title: s.nameEnglish,
         subtitle: reciter.name,
-        duration: Duration(minutes: 2 + (s.ayahCount * 5) % 24, seconds: (s.number * 7) % 60),
+        duration: Duration(
+          minutes: 2 + (s.ayahCount * 5) % 24,
+          seconds: (s.number * 7) % 60,
+        ),
         reciterId: reciter.id,
+        url: QuranAudio.chapterUrl(reciterId: reciter.id, surah: s.number),
       );
     }).toList();
   }
 
-  /// Single-ayah track used by Revision Mode and Teacher Mode.
+  /// A single ayah, for Revision / Teacher / Listen.
   static AudioTrack ayahTrack({
     required Reciter reciter,
     required int surah,
@@ -148,6 +159,11 @@ class PlayerController extends ChangeNotifier {
       subtitle: reciter.name,
       duration: Duration(seconds: 8 + (ayah % 9)),
       reciterId: reciter.id,
+      url: QuranAudio.ayahUrl(
+        reciterId: reciter.id,
+        surah: surah,
+        ayah: ayah,
+      ),
     );
   }
 
