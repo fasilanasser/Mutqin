@@ -536,6 +536,22 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "2.2.1"
+  quran_tarteel:
+    dependency: "direct main"
+    description:
+      name: quran_tarteel
+      sha256: d649fa6d7c141753baeef517443832c65b91ed2726935e26cabac0dd08dec09f
+      url: "https://pub.dev"
+    source: hosted
+    version: "1.2.0"
+  quranlab_tajweedformer:
+    dependency: transitive
+    description:
+      name: quranlab_tajweedformer
+      sha256: "1bd8bc89ccb7dde3ac64dd2fef4530746dc645f927629d3854222b6965d8d756"
+      url: "https://pub.dev"
+    source: hosted
+    version: "4.2.1"
   qvp_flutter:
     dependency: "direct main"
     description:

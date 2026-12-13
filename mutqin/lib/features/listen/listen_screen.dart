@@ -10,10 +10,14 @@ import '../../core/widgets/waveform.dart';
 import '../../data/mock/mock_quran.dart';
 import '../../data/models/models.dart';
 import '../../data/services/qaf_api.dart';
+import '../../data/services/tarteel_service.dart';
 import '../../state/app_state.dart';
 import '../../state/player_controller.dart';
 import '../mushaf/widgets/mushaf_page_renderer.dart';
 import 'compare_sheet.dart';
+import 'package:quran_tarteel/scoring.dart';
+import 'package:quran_tarteel/quran_tarteel.dart';
+
 
 /// Listen & Recite — Mushaf-first, audio playback + recording + comparison.
 class ListenScreen extends StatefulWidget {
@@ -35,16 +39,37 @@ class _ListenScreenState extends State<ListenScreen> {
   Timer? _timer;
   Reciter _reciter = MockQuran.reciters.first;
 
+  final _tarteel = TarteelService.instance;
+   StreamSubscription<WordMatchedEvent>? _verdictSub;
+
+  String _lastVerdict = '';
+
   @override
   void initState() {
     super.initState();
     _surah = MockQuran.surahByNumber(widget.surahNumber);
     _ayahs = MockQuran.ayahsForSurah(widget.surahNumber);
+
+    // Warm the SDK (downloads the model on first run).
+    _tarteel.init().then((_) {
+      if (!mounted) return;
+      final scorer = _tarteel.scorer;
+      if (scorer == null) return;
+      _verdictSub = scorer.onWordEvaluated.listen((e) {
+        if (!mounted) return;
+        setState(() {
+          _lastVerdict = '${e.surah}:${e.ayah} word ${e.wordInAyah} → ${e.verdict}';
+        });
+        debugPrint('TARTEEL $_lastVerdict');
+      });
+    });
   }
 
   @override
   void dispose() {
     _timer?.cancel();
+    _verdictSub?.cancel();
+    _tarteel.stop();
     super.dispose();
   }
 
@@ -61,6 +86,18 @@ class _ListenScreenState extends State<ListenScreen> {
             surahName: _surah.nameEnglish,
           ),
         );
+  }
+
+  Future<void> _toggleTarteel() async {
+    if (_tarteel.listening.value) {
+      await _tarteel.stop();
+      if (mounted) setState(() {});
+      return;
+    }
+    final a = _current;
+    if (a == null) return;
+    await _tarteel.start(a.surahNumber, a.numberInSurah);
+    if (mounted) setState(() {});
   }
 
   void _toggleRecord() {
@@ -89,7 +126,12 @@ class _ListenScreenState extends State<ListenScreen> {
       toAyah: a.numberInSurah,
     );
     if (!mounted) return;
-    await showCompareSheet(context, analysis: analysis, ayah: a, surahName: _surah.nameEnglish);
+    await showCompareSheet(
+      context,
+      analysis: analysis,
+      ayah: a,
+      surahName: _surah.nameEnglish,
+    );
   }
 
   void _finishSession() {
@@ -111,6 +153,7 @@ class _ListenScreenState extends State<ListenScreen> {
     final p = context.palette;
     final a = _current;
     final page = MockQuran.page(_surah.startPage);
+    final tracking = _tarteel.listening.value;
 
     return Scaffold(
       backgroundColor: p.bg,
@@ -137,7 +180,11 @@ class _ListenScreenState extends State<ListenScreen> {
                       children: [
                         Text(
                           'Listen & Recite',
-                          style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: p.text),
+                          style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w700,
+                            color: p.text,
+                          ),
                         ),
                         Text(
                           '${_surah.nameEnglish} • Ayah ${_ayahIndex + 1} of ${_ayahs.length}',
@@ -147,7 +194,9 @@ class _ListenScreenState extends State<ListenScreen> {
                     ),
                   ),
                   CircleIconButton(
-                    icon: _hidden ? Icons.visibility_off_rounded : Icons.visibility_rounded,
+                    icon: _hidden
+                        ? Icons.visibility_off_rounded
+                        : Icons.visibility_rounded,
                     size: 38,
                     onPressed: () => setState(() => _hidden = !_hidden),
                   ),
@@ -165,7 +214,6 @@ class _ListenScreenState extends State<ListenScreen> {
                   highlightAyah: a?.numberInSurah,
                   zoom: 0.9,
                 ),
-
               ),
             ),
             Container(
@@ -183,7 +231,9 @@ class _ListenScreenState extends State<ListenScreen> {
                   Waveform(
                     bars: 36,
                     height: 38,
-                    playing: _recording || context.watch<PlayerController>().isPlaying,
+                    playing: _recording ||
+                        tracking ||
+                        context.watch<PlayerController>().isPlaying,
                     seed: _ayahIndex + 3,
                   ),
                   const SizedBox(height: S.md),
@@ -200,6 +250,11 @@ class _ListenScreenState extends State<ListenScreen> {
                         child: RecordingPulse(size: 74, active: _recording),
                       ),
                       _RoundAction(
+                        icon: tracking ? Icons.stop_circle : Icons.mic_none_rounded,
+                        label: tracking ? 'Stop' : 'Track',
+                        onTap: _toggleTarteel,
+                      ),
+                      _RoundAction(
                         icon: Icons.compare_arrows_rounded,
                         label: 'Compare',
                         onTap: _compare,
@@ -208,11 +263,22 @@ class _ListenScreenState extends State<ListenScreen> {
                   ),
                   const SizedBox(height: S.sm),
                   Text(
-                    _recording
-                        ? 'Recording… ${_seconds}s — tap to stop & compare'
-                        : 'Tap the mic to record your recitation',
+                    tracking
+                        ? 'Listening… recite and watch the words light up'
+                        : _recording
+                            ? 'Recording… ${_seconds}s — tap to stop & compare'
+                            : 'Tap the mic to record, or Track to follow your recitation',
+                    textAlign: TextAlign.center,
                     style: TextStyle(fontSize: 11.5, color: p.muted),
                   ),
+                  if (_lastVerdict.isNotEmpty) ...[
+                    const SizedBox(height: 6),
+                    Text(
+                      _lastVerdict,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(fontSize: 10.5, color: p.primary),
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -223,9 +289,8 @@ class _ListenScreenState extends State<ListenScreen> {
                   Expanded(
                     child: SecondaryButton(
                       label: 'Previous',
-                      onPressed: _ayahIndex == 0
-                          ? null
-                          : () => setState(() => _ayahIndex--),
+                      onPressed:
+                          _ayahIndex == 0 ? null : () => setState(() => _ayahIndex--),
                     ),
                   ),
                   const SizedBox(width: S.sm),
@@ -248,7 +313,11 @@ class _ListenScreenState extends State<ListenScreen> {
 }
 
 class _RoundAction extends StatelessWidget {
-  const _RoundAction({required this.icon, required this.label, required this.onTap});
+  const _RoundAction({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
 
   final IconData icon;
   final String label;
@@ -276,7 +345,14 @@ class _RoundAction extends StatelessWidget {
               child: Icon(icon, size: 20, color: p.text),
             ),
             const SizedBox(height: 5),
-            Text(label, style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: p.muted)),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 10,
+                fontWeight: FontWeight.w600,
+                color: p.muted,
+              ),
+            ),
           ],
         ),
       ),
